@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZERO_DAY_X – 30S</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --ink-black: #06060a;
+            --surface-black: #0e0e14;
+            --pure-white: #ffffff;
+            --soft-white: #e9e9f2;
+            --pink-main: #ff2a9d;
+            --pink-glow: rgba(255, 42, 157, 0.42);
+            --neon-green: #00f58d;
+            --neon-red: #ff3b6b;
+            --neon-yellow: #ffd166;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Orbitron', sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--ink-black); color: var(--pure-white); overflow: hidden; height: 100dvh; position: relative; }
+
+        #game-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; z-index: 1; }
+        body.is-dragging-ui #game-frame { pointer-events: none; }
+
+        #float-logo {
+            position: fixed; top: 56px; left: 10px; width: 44px; height: 44px;
+            background: var(--ink-black); border: 2px solid var(--pink-main); border-radius: 50%;
+            display: none; align-items: center; justify-content: center; cursor: grab;
+            z-index: 2147483647; box-shadow: 0 0 12px var(--pink-glow);
+            touch-action: none; overflow: hidden; will-change: transform;
+        }
+        #float-logo svg { width: 32px; height: 32px; pointer-events: none; }
+
+        #main-panel {
+            position: fixed; top: 24px; left: 12px; width: 274px;
+            background: linear-gradient(180deg, rgba(15,15,23,0.97), rgba(6,6,10,0.98));
+            border: 2px solid var(--pink-main); border-radius: 12px; z-index: 2147483646;
+            display: none; cursor: grab;
+            box-shadow: 0 0 18px var(--pink-glow), inset 0 0 0 1px rgba(255,255,255,0.28);
+            overflow: hidden; touch-action: none; will-change: transform;
+            contain: layout style;
+        }
+        #main-panel.dragging,
+        #logs-panel.dragging,
+        #login-box.dragging,
+        #float-logo.dragging { cursor: grabbing; }
+
+        #main-panel.dragging .corner-rings,
+        #main-panel.dragging .diamond-border-shine { animation-play-state: paused; }
+
+        #main-panel.peek-right { left: auto !important; right: -222px !important; transition: right 0.2s ease; }
+        #main-panel.peek-right:hover { right: 8px !important; }
+
+        .diamond-border-shine {
+            position: absolute; inset: 0; border-radius: 10px; padding: 1.5px;
+            background: linear-gradient(120deg, rgba(255,255,255,0.12), rgba(255,255,255,0.92), var(--pink-main), rgba(255,255,255,0.12));
+            background-size: 240% 240%;
+            -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            -webkit-mask-composite: xor; mask-composite: exclude;
+            animation: border-twinkle 3.8s linear infinite;
+            pointer-events: none; z-index: 22; opacity: 0.85;
+        }
+        @keyframes border-twinkle {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .corner-rings {
+            position: absolute; inset: 0; pointer-events: none; z-index: 21; overflow: hidden;
+        }
+        .c-thread {
+            position: absolute; width: 92px; height: 1.5px;
+            background: linear-gradient(90deg, transparent, #ffffff, var(--pink-main), transparent);
+            opacity: 0.72; will-change: transform, opacity;
+        }
+        .c-thread.tl { top: 14px; left: -24px; transform-origin: left center; animation: thread-tl 3.6s ease-in-out infinite; }
+        .c-thread.tr { top: 14px; right: -24px; transform-origin: right center; animation: thread-tr 3.6s ease-in-out infinite; }
+        .c-thread.bl { bottom: 14px; left: -24px; transform-origin: left center; animation: thread-bl 3.6s ease-in-out infinite; }
+        .c-thread.br { bottom: 14px; right: -24px; transform-origin: right center; animation: thread-br 3.6s ease-in-out infinite; }
+
+        .center-diamond-ring {
+            position: absolute; left: 50%; top: 50%; width: 42px; height: 42px;
+            margin: -21px 0 0 -21px; border: 1.5px solid rgba(255,255,255,0.82);
+            box-shadow: 0 0 8px var(--pink-main);
+            transform: rotate(45deg) scale(0.55);
+            animation: diamond-ring-pulse 3.6s ease-in-out infinite;
+            opacity: 0.35;
+        }
+
+        @keyframes thread-tl {
+            0%, 100% { transform: translate3d(0,0,0) rotate(26deg) scaleX(0.55); opacity: 0.25; }
+            50% { transform: translate3d(54px,28px,0) rotate(26deg) scaleX(1.15); opacity: 0.95; }
+        }
+        @keyframes thread-tr {
+            0%, 100% { transform: translate3d(0,0,0) rotate(-26deg) scaleX(0.55); opacity: 0.25; }
+            50% { transform: translate3d(-54px,28px,0) rotate(-26deg) scaleX(1.15); opacity: 0.95; }
+        }
+        @keyframes thread-bl {
+            0%, 100% { transform: translate3d(0,0,0) rotate(-26deg) scaleX(0.55); opacity: 0.25; }
+            50% { transform: translate3d(54px,-28px,0) rotate(-26deg) scaleX(1.15); opacity: 0.95; }
+        }
+        @keyframes thread-br {
+            0%, 100% { transform: translate3d(0,0,0) rotate(26deg) scaleX(0.55); opacity: 0.25; }
+            50% { transform: translate3d(-54px,-28px,0) rotate(26deg) scaleX(1.15); opacity: 0.95; }
+        }
+        @keyframes diamond-ring-pulse {
+            0%, 100% { transform: rotate(45deg) scale(0.45); opacity: 0.2; }
+            50% { transform: rotate(45deg) scale(1.18); opacity: 0.92; }
+        }
+
+        .top-glass-sheen {
+            position: absolute; top: 0; left: 0; right: 0; height: 28%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.03) 65%, transparent);
+            pointer-events: none; z-index: 20;
+        }
+
+        .top-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 5px 9px; border-bottom: 1.5px solid rgba(255,255,255,0.22);
+            background: linear-gradient(90deg, rgba(255,42,157,0.26), rgba(0,0,0,0.92));
+            position: relative; z-index: 2;
+        }
+        .top-row .arrow { color: var(--pure-white); font-size: 11px; cursor: pointer; }
+        .top-row .title { color: var(--pure-white); font-size: 10.2px; font-weight: 900; letter-spacing: 0.8px; }
+        .top-row .close-x { color: var(--pink-main); font-size: 14px; cursor: pointer; font-weight: 900; padding: 0 3px; }
+
+        .panel-body { display: grid; grid-template-columns: 62px 1fr; position: relative; z-index: 2; }
+
+        .left-col {
+            padding: 6px 5px; border-right: 1.5px solid rgba(255,42,157,0.45);
+            display: flex; flex-direction: column; align-items: center; gap: 5px; background: rgba(255,255,255,0.02);
+        }
+        .logo-circle {
+            width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--pure-white);
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden; background: var(--ink-black);
+        }
+        .logo-circle svg { width: 32px; height: 32px; }
+
+        .side-btn {
+            width: 100%; padding: 4px 2px; background: var(--surface-black);
+            border: 1.5px solid rgba(255,255,255,0.45); border-radius: 6px;
+            color: var(--pure-white); font-size: 8px; font-weight: 900; text-transform: uppercase;
+            cursor: pointer; transition: 0.15s; text-align: center; letter-spacing: 0.6px;
+        }
+        .side-btn:hover { background: var(--pink-main); border-color: var(--pure-white); }
+
+        .right-col { display: flex; flex-direction: column; min-width: 0; }
+        .header-bar {
+            padding: 3px 6px; text-align: center; font-size: 9px; font-weight: 900;
+            color: var(--pink-main); background: rgba(255,255,255,0.05);
+            border-bottom: 1px solid rgba(255,255,255,0.16); letter-spacing: 0.9px;
+        }
+        .period-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 3px 7px; font-size: 9px; font-weight: 900;
+            border-bottom: 1px solid rgba(255,42,157,0.4); color: var(--soft-white);
+            background: rgba(0,0,0,0.65);
+        }
+        .period-bar .timer { color: var(--pink-main); }
+
+        .signal-display {
+            flex-grow: 1; display: flex; align-items: center; justify-content: center;
+            padding: 6px 8px; min-height: 58px; gap: 7px; flex-wrap: wrap;
+            background: radial-gradient(circle at center, rgba(255,42,157,0.14), transparent 72%);
+        }
+        .s-res { font-size: 28px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; text-align: center; line-height: 1; }
+        .s-res.big { color: var(--neon-green); }
+        .s-res.small { color: var(--neon-red); }
+        .c-skip { color: var(--neon-yellow); font-size: 21px; }
+        .c-wait { color: var(--soft-white); font-size: 19px; opacity: 0.75; }
+
+        #exact-num-display {
+            display: none; color: var(--pure-white); background: rgba(255,42,157,0.28);
+            font-size: 12px; font-weight: 900; padding: 2px 6px;
+            border: 1px solid var(--pure-white); border-radius: 5px;
+        }
+
+        .status-bar {
+            padding: 3px 6px; text-align: center; font-size: 8.5px; font-weight: 900;
+            color: var(--soft-white); border-top: 1px solid rgba(255,255,255,0.18);
+            background: rgba(0,0,0,0.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        .bottom-btn {
+            padding: 6px; text-align: center; font-size: 12px; font-weight: 900;
+            color: var(--pure-white); background: linear-gradient(90deg, var(--pink-main), #c91274);
+            border-top: 1.5px solid rgba(255,255,255,0.45); letter-spacing: 1.5px; cursor: pointer;
+            position: relative; z-index: 2;
+        }
+
+        #logs-panel {
+            position: fixed; top: 238px; left: 12px; width: 274px;
+            background: rgba(6,6,10,0.97); border: 2px solid var(--pink-main); border-radius: 10px;
+            z-index: 2147483647; display: none; cursor: grab;
+            box-shadow: 0 0 16px var(--pink-glow); max-height: 195px; overflow: hidden; touch-action: none; will-change: transform;
+        }
+        .logs-header { padding: 5px 8px; text-align: center; font-size: 10px; font-weight: 900; color: var(--pure-white); border-bottom: 1.5px solid var(--pink-main); background: rgba(255,42,157,0.18); position: relative; }
+        .logs-header .logs-hide-btn { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--pure-white); cursor: pointer; font-size: 12px; }
+        .logs-table-header { display: grid; grid-template-columns: 46px 60px 56px 42px 1fr; font-size: 8px; font-weight: 900; color: var(--pink-main); border-bottom: 1px solid rgba(255,255,255,0.2); background: var(--surface-black); }
+        .logs-table-header div { padding: 4px 1px; text-align: center; }
+        .logs-body { max-height: 145px; overflow-y: auto; }
+        .logs-body::-webkit-scrollbar { width: 3px; }
+        .logs-body::-webkit-scrollbar-thumb { background: var(--pink-main); border-radius: 2px; }
+        .log-row { display: grid; grid-template-columns: 46px 60px 56px 42px 1fr; font-size: 9px; font-weight: 900; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .log-row div { padding: 4px 1px; text-align: center; }
+        .log-row.win { background: rgba(0, 245, 141, 0.08); border-left: 3px solid var(--neon-green); }
+        .log-row.win div { color: var(--neon-green); }
+        .log-row.jackpot { background: rgba(255, 209, 102, 0.14); border-left: 3px solid var(--neon-yellow); }
+        .log-row.jackpot div { color: var(--neon-yellow); }
+
+        #login-box {
+            position: fixed; top: 76px; left: 16px; width: 256px;
+            background: rgba(6,6,10,0.98); padding: 16px; border-radius: 12px;
+            border: 2px solid var(--pink-main); text-align: center;
+            box-shadow: 0 0 20px var(--pink-glow); z-index: 2147483647; display: none; cursor: grab; touch-action: none; will-change: transform;
+        }
+        #login-box h2 { font-size: 12px; color: var(--pure-white); margin-bottom: 11px; }
+        #login-box input { width: 100%; padding: 8px; background: var(--surface-black); border: 1.5px solid var(--pink-main); color: var(--pure-white); border-radius: 7px; text-align: center; margin-bottom: 9px; font-size: 12px; outline: none; }
+        .btn { width: 100%; padding: 8px; background: linear-gradient(90deg, var(--pink-main), #b5126b); color: var(--pure-white); font-weight: 900; border: 1px solid rgba(255,255,255,0.45); border-radius: 7px; cursor: pointer; margin-bottom: 8px; font-size: 10.5px; }
+        .btn-tg { background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.5); color: var(--pure-white); display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; padding: 7px; border-radius: 7px; font-weight: bold; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+<iframe id="game-frame" src="https://amarclub9.com/#/register?invitationCode=721361572108"></iframe>
+
+<div id="float-logo">
+    <svg viewBox="0 0 64 64" fill="none" aria-label="ZERO_DAY_X Logo">
+        <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="#ff2a9d" stroke-width="3.5" fill="#0e0e14"/>
+        <circle cx="23" cy="30" r="4.5" fill="#00f58d"/>
+        <circle cx="41" cy="30" r="4.5" fill="#00f58d"/>
+        <path d="M20 43 L27 39 L32 44 L37 39 L44 43" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M32 6 V15 M32 49 V58" stroke="#ff2a9d" stroke-width="2.5"/>
+    </svg>
+</div>
+
+<div id="login-box">
+    <h2>ZERO_DAY_X</h2>
+    <input type="password" id="user-pass" placeholder="PASSWORD">
+    <button class="btn" onclick="app.login()">UNLOCK ZERO_DAY_X AI</button>
+    <a href="https://t.me/siam987t" target="_blank" class="btn-tg"><i class="fab fa-telegram"></i> JOIN TELEGRAM</a>
+    <div id="log-msg" style="color:#ff3b6b; font-size:10px; margin-top:5px; font-weight:bold;"></div>
+</div>
+
+<div id="main-panel">
+    <div class="diamond-border-shine"></div>
+    <div class="top-glass-sheen"></div>
+    <div class="corner-rings">
+        <span class="c-thread tl"></span>
+        <span class="c-thread tr"></span>
+        <span class="c-thread bl"></span>
+        <span class="c-thread br"></span>
+        <span class="center-diamond-ring"></span>
+    </div>
+
+    <div class="top-row">
+        <span class="arrow" onclick="app.toggleSpot()">▼</span>
+        <span class="title">ZERO_DAY_X</span>
+        <span class="close-x" onclick="app.closePanel()">—</span>
+    </div>
+
+    <div class="panel-body">
+        <div class="left-col">
+            <div class="logo-circle">
+                <svg viewBox="0 0 64 64" fill="none" aria-label="ZERO_DAY_X Logo">
+                    <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" stroke="#ff2a9d" stroke-width="3.5" fill="#0e0e14"/>
+                    <circle cx="23" cy="30" r="4.5" fill="#00f58d"/>
+                    <circle cx="41" cy="30" r="4.5" fill="#00f58d"/>
+                    <path d="M20 43 L27 39 L32 44 L37 39 L44 43" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M32 6 V15 M32 49 V58" stroke="#ff2a9d" stroke-width="2.5"/>
+                </svg>
+            </div>
+            <button class="side-btn" onclick="window.open('https://t.me/siam987t','_blank')">JOIN TG</button>
+            <button class="side-btn" onclick="app.closePanel()">EXIT</button>
+            <button class="side-btn" onclick="app.togglePeek()">SIDE</button>
+        </div>
+
+        <div class="right-col">
+            <div class="header-bar">ZERO_DAY_X</div>
+            <div class="period-bar">
+                <span id="period-text">0000000000000000</span>
+                <span class="timer" id="timer-text">00:30</span>
+            </div>
+            <div class="signal-display">
+                <div class="s-res c-wait" id="main-sig">WAIT</div>
+                <div id="exact-num-display">[0,0]</div>
+            </div>
+            <div class="status-bar" id="status-text">SERVER CONNECTED</div>
+        </div>
+    </div>
+
+    <div class="bottom-btn" onclick="app.toggleLogs()">WIN HISTORY</div>
+</div>
+
+<div id="logs-panel">
+    <div class="logs-header">
+        🏆 WIN & JACKPOT HISTORY
+        <span class="logs-hide-btn" onclick="app.hideLogs()">—</span>
+    </div>
+    <div class="logs-table-header">
+        <div>PRD</div>
+        <div>PRED</div>
+        <div>NUMS</div>
+        <div>ACT</div>
+        <div>RESULT</div>
+    </div>
+    <div class="logs-body" id="logs-body"></div>
+</div>
+
+<script>
+    const app = {
+        api: "https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json",
+        passKey: "BGM-7849",
+        isAuthenticated: false,
+        lastPeriod: "0",
+        pendingSig: null,
+        pendingExactNum: null,
+        pendingPeriodForLog: null,
+        lossStreak: 0,
+        isRecovery: false,
+        timerInterval: null,
+        timerSeconds: 30,
+        logs: [],
+        logsVisible: false,
+        atTop: true,
+
+        g2_dbState: "NONE",
+        g2_dbCount: 0,
+
+        init: function() {
+            this.makeDraggable('float-logo');
+            this.makeDraggable('login-box');
+            this.makeDraggable('main-panel');
+            this.makeDraggable('logs-panel');
+            
+            document.getElementById('float-logo').style.display = 'flex';
+
+            document.getElementById('float-logo').addEventListener('click', () => {
+                if(this.isDragging) return;
+                if(!this.isAuthenticated) {
+                    let box = document.getElementById('login-box');
+                    box.style.display = (box.style.display === 'block') ? 'none' : 'block';
+                } else {
+                    let panel = document.getElementById('main-panel');
+                    let isOpen = panel.style.display === 'block';
+                    panel.style.display = isOpen ? 'none' : 'block';
+                    panel.classList.remove('peek-right');
+                    if (isOpen) {
+                        document.getElementById('logs-panel').style.display = 'none';
+                        this.logsVisible = false;
+                    }
+                }
+            });
+
+            this.timerInterval = setInterval(() => {
+                this.timerSeconds--;
+                if(this.timerSeconds < 0) this.timerSeconds = 30;
+                let tEl = document.getElementById('timer-text');
+                if(tEl) tEl.innerText = `00:${String(this.timerSeconds).padStart(2,'0')}`;
+            }, 1000);
+
+            let savedPass = localStorage.getItem('bgm_local_pass');
+            if(savedPass === this.passKey) {
+                document.getElementById('user-pass').value = savedPass;
+                this.login(); 
+            }
+        },
+
+        togglePeek: function() {
+            const p = document.getElementById('main-panel');
+            p.style.transform = '';
+            p.dataset.tx = 0; p.dataset.ty = 0;
+            p.style.left = '';
+            p.classList.toggle('peek-right');
+        },
+
+        toggleSpot: function() {
+            const p = document.getElementById('main-panel');
+            p.classList.remove('peek-right');
+            p.style.transform = '';
+            p.dataset.tx = 0; p.dataset.ty = 0;
+            p.style.left = '12px';
+            this.atTop = !this.atTop;
+            p.style.top = this.atTop ? '24px' : 'calc(100dvh - 210px)';
+        },
+
+        login: function() {
+            let p = document.getElementById('user-pass').value.trim();
+            let msg = document.getElementById('log-msg');
+            msg.innerText = "";
+
+            if (p !== this.passKey) {
+                msg.innerText = "❌ Invalid Password!";
+                return;
+            }
+
+            this.isAuthenticated = true;
+            localStorage.setItem('bgm_local_pass', p);
+
+            document.getElementById('login-box').style.display = 'none';
+            document.getElementById('main-panel').style.display = 'block';
+            
+            this.startEngine();
+        },
+
+        startEngine: function() {
+            const poll = async () => {
+                if(!this.isAuthenticated) return;
+                try {
+                    let res = await fetch(this.api + "?t=" + Date.now());
+                    let data = await res.json();
+                    let list = data.data.list;
+                    
+                    let currentP = list[0].issueNumber;
+                    let runningPeriod = (BigInt(currentP) + 1n).toString();
+
+                    if(currentP !== this.lastPeriod) {
+                        if(this.pendingSig) this.evaluateResult(parseInt(list[0].number));
+                        this.lastPeriod = currentP;
+                        
+                        document.getElementById('period-text').innerText = runningPeriod;
+                        this.timerSeconds = 30;
+                        
+                        this.generateSignal(list, runningPeriod);
+                    }
+                } catch(e) {}
+            };
+
+            poll();
+            setInterval(poll, 1000);
+        },
+
+        getAdvancedPrediction: function(history) {
+            var types = history.map(function(n) { return n >= 5 ? "BIG" : "SMALL"; });
+            if (types.length < 5) return { pick: "NO TRADE", pattern: "ডেটা যথেষ্ট নয়", logic: "মার্কেট ফ্লো" };
+
+            var t0 = types[0], t1 = types[1], t2 = types[2], t3 = types[3], t4 = types[4];
+
+            if (this.g2_dbState !== "NONE") {
+                if (this.g2_dbState === "DB_BIG_START") {
+                    this.g2_dbCount++;
+                    if (this.g2_dbCount === 2) return { pick: "BIG",   pattern: "DABOL MARKET (2/4)", logic: "ডাবল" };
+                    if (this.g2_dbCount === 3) return { pick: "SMALL", pattern: "DABOL MARKET (3/4)", logic: "ডাবল" };
+                    if (this.g2_dbCount === 4) return { pick: "SMALL", pattern: "DABOL MARKET (4/4)", logic: "ডাবল" };
+                    if (this.g2_dbCount > 4) { this.g2_dbState = "NONE"; this.g2_dbCount = 0; }
+                } else if (this.g2_dbState === "DB_SMALL_START") {
+                    this.g2_dbCount++;
+                    if (this.g2_dbCount === 2) return { pick: "SMALL", pattern: "DABOL MARKET (2/4)", logic: "ডাবল" };
+                    if (this.g2_dbCount === 3) return { pick: "BIG",   pattern: "DABOL MARKET (3/4)", logic: "ডাবল" };
+                    if (this.g2_dbCount === 4) return { pick: "BIG",   pattern: "DABOL MARKET (4/4)", logic: "ডাবল" };
+                    if (this.g2_dbCount > 4) { this.g2_dbState = "NONE"; this.g2_dbCount = 0; }
+                } else if (this.g2_dbState === "21_SMALL_START") {
+                    this.g2_dbCount++;
+                    if (this.g2_dbCount === 2) return { pick: "SMALL", pattern: "2 BY 1 MARKET (2/3)", logic: "২ বাই ১" };
+                    if (this.g2_dbCount === 3) return { pick: "BIG",   pattern: "2 BY 1 MARKET (3/3)", logic: "২ বাই ১" };
+                    if (this.g2_dbCount > 3) { this.g2_dbState = "NONE"; this.g2_dbCount = 0; }
+                } else if (this.g2_dbState === "21_BIG_START") {
+                    this.g2_dbCount++;
+                    if (this.g2_dbCount === 2) return { pick: "BIG",   pattern: "2 BY 1 MARKET (2/3)", logic: "২ বাই ১" };
+                    if (this.g2_dbCount === 3) return { pick: "SMALL", pattern: "2 BY 1 MARKET (3/3)", logic: "২ বাই ১" };
+                    if (this.g2_dbCount > 3) { this.g2_dbState = "NONE"; this.g2_dbCount = 0; }
+                }
+                return { pick: "NO TRADE", pattern: "SERIES RUNNING", logic: "সিরিজ চলছে" };
+            }
+
+            if (t4 === "SMALL" && t3 === "BIG" && t2 === "BIG" && t1 === "SMALL" && t0 === "SMALL") {
+                this.g2_dbState = "DB_BIG_START"; this.g2_dbCount = 1;
+                return { pick: "BIG", pattern: "DABOL MARKET (1/4)", logic: "ডাবল" };
+            }
+            if (t4 === "BIG" && t3 === "SMALL" && t2 === "SMALL" && t1 === "BIG" && t0 === "BIG") {
+                this.g2_dbState = "DB_SMALL_START"; this.g2_dbCount = 1;
+                return { pick: "SMALL", pattern: "DABOL MARKET (1/4)", logic: "ডাবল" };
+            }
+            if (t3 === "BIG" && t2 === "SMALL" && t1 === "BIG" && t0 === "BIG") {
+                this.g2_dbState = "21_SMALL_START"; this.g2_dbCount = 1;
+                return { pick: "SMALL", pattern: "2 BY 1 MARKET (1/3)", logic: "২ বাই ১" };
+            }
+            if (t3 === "SMALL" && t2 === "BIG" && t1 === "SMALL" && t0 === "SMALL") {
+                this.g2_dbState = "21_BIG_START"; this.g2_dbCount = 1;
+                return { pick: "BIG", pattern: "2 BY 1 MARKET (1/3)", logic: "২ বাই ১" };
+            }
+
+            if (t0 === t1) return { pick: t0, pattern: "MARKET FLOW (ZIGZAG BROKEN)", logic: "মার্কেট ফ্লো" };
+            if (t0 !== t1 && t1 !== t2) return { pick: (t0 === "SMALL" ? "BIG" : "SMALL"), pattern: "3-ZIGZAG (REVERSE)", logic: "জিগজ্যাগ" };
+
+            return { pick: t0, pattern: "MARKET FLOW", logic: "মার্কেট ফ্লো" };
+        },
+
+        generateSignal: function(list, runningPeriod) {
+            var numbers = list.map(function(item) { return parseInt(item.number); });
+            var resultObj = this.getAdvancedPrediction(numbers);
+
+            this.pendingSig = resultObj.pick;
+            this.pendingExactNum = resultObj.pick !== "NO TRADE" ? this.generateExactNumber(resultObj.pick) : null;
+            this.pendingPeriodForLog = runningPeriod.slice(-4);
+
+            let elSig = document.getElementById('main-sig');
+            let statusEl = document.getElementById('status-text');
+            let exactEl = document.getElementById('exact-num-display');
+
+            elSig.className = 's-res';
+            if(resultObj.pick === "NO TRADE") {
+                elSig.innerText = "SKIP";
+                elSig.classList.add('c-skip');
+                statusEl.innerText = resultObj.pattern;
+                if (exactEl) exactEl.style.display = 'none';
+            } else if (resultObj.pick === "BIG") {
+                elSig.innerText = "BIG";
+                elSig.classList.add('big');
+                statusEl.innerText = resultObj.logic + " | " + resultObj.pattern;
+                if (exactEl) { exactEl.innerText = `[${this.pendingExactNum}]`; exactEl.style.display = 'block'; }
+            } else {
+                elSig.innerText = "SMALL";
+                elSig.classList.add('small');
+                statusEl.innerText = resultObj.logic + " | " + resultObj.pattern;
+                if (exactEl) { exactEl.innerText = `[${this.pendingExactNum}]`; exactEl.style.display = 'block'; }
+            }
+        },
+
+        generateExactNumber: function(signal) {
+            let pool = signal === 'BIG' ? [6, 7, 8, 9] : signal === 'SMALL' ? [1, 2, 3, 4] : [];
+            if (!pool.length) return '-';
+            let a = pool[Math.floor(Math.random() * pool.length)];
+            let b = pool[Math.floor(Math.random() * pool.length)];
+            while (b === a) b = pool[Math.floor(Math.random() * pool.length)];
+            return `${a},${b}`;
+        },
+
+        evaluateResult: function(actualNum) {
+            let actDir = actualNum >= 5 ? "BIG" : "SMALL";
+            let pSig = this.pendingSig, pExact = this.pendingExactNum, logPeriod = this.pendingPeriodForLog || "-";
+            
+            if(pSig === "NO TRADE" || pSig === "SKIP") {
+                this.pendingSig = this.pendingExactNum = this.pendingPeriodForLog = null;
+                return;
+            }
+            
+            let isWin = false, isJackpot = false;
+            if (pSig === actDir) {
+                isWin = true;
+                this.lossStreak = 0;
+                this.isRecovery = false;
+                let numsArray = pExact ? pExact.split(',').map(n => parseInt(n)) : [];
+                if (numsArray.includes(actualNum)) isJackpot = true;
+            } else {
+                this.lossStreak++;
+                if (this.g2_dbState !== "NONE") { this.g2_dbState = "NONE"; this.g2_dbCount = 0; }
+            }
+
+            if (isWin) {
+                this.logs.unshift({ period: logPeriod, pred: pSig, nums: pExact || '-', act: actualNum, status: isJackpot ? "jackpot" : "win" });
+                if (this.logs.length > 50) this.logs.pop();
+                this.renderLogs();
+            }
+
+            this.pendingSig = this.pendingExactNum = this.pendingPeriodForLog = null;
+        },
+
+        renderLogs: function() {
+            let body = document.getElementById('logs-body');
+            body.innerHTML = '';
+            this.logs.forEach(log => {
+                let row = document.createElement('div');
+                row.className = `log-row ${log.status}`;
+                let resultText = log.status === 'jackpot' ? 'JACKPOT 🎰' : 'WIN ✅';
+                row.innerHTML = `<div>${log.period}</div><div>${log.pred}</div><div>${log.nums}</div><div>${log.act}</div><div>${resultText}</div>`;
+                body.appendChild(row);
+            });
+        },
+
+        toggleLogs: function() {
+            let logsPanel = document.getElementById('logs-panel');
+            this.logsVisible = !this.logsVisible;
+            logsPanel.style.display = this.logsVisible ? 'block' : 'none';
+        },
+        hideLogs: function() {
+            document.getElementById('logs-panel').style.display = 'none';
+            this.logsVisible = false;
+        },
+        closePanel: function() { this.minimizePanel(); },
+        minimizePanel: function() {
+            document.getElementById('main-panel').style.display = 'none';
+            document.getElementById('logs-panel').style.display = 'none';
+            this.logsVisible = false;
+        },
+
+        isDragging: false,
+        makeDraggable: function(id) {
+            const el = document.getElementById(id);
+            let startX = 0, startY = 0, tx = 0, ty = 0, rafId = null, active = false;
+
+            const getCoords = (e) => e.touches && e.touches[0]
+                ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+                : { x: e.clientX, y: e.clientY };
+
+            const applyTransform = () => {
+                el.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+                rafId = null;
+            };
+
+            const dragStart = (e) => {
+                if (['INPUT', 'BUTTON', 'A', 'I', 'SPAN'].includes(e.target.tagName)) return;
+                el.classList.remove('peek-right');
+                el.style.right = '';
+                const c = getCoords(e);
+                tx = parseFloat(el.dataset.tx || 0);
+                ty = parseFloat(el.dataset.ty || 0);
+                startX = c.x - tx;
+                startY = c.y - ty;
+                active = true;
+                this.isDragging = false;
+                el.classList.add('dragging');
+                document.body.classList.add('is-dragging-ui');
+            };
+
+            const dragMove = (e) => {
+                if (!active) return;
+                const c = getCoords(e);
+                const nextX = c.x - startX;
+                const nextY = c.y - startY;
+                if (Math.abs(nextX - tx) > 2 || Math.abs(nextY - ty) > 2) {
+                    this.isDragging = true;
+                    if (e.cancelable) e.preventDefault();
+                }
+                const rect = el.getBoundingClientRect();
+                const baseLeft = rect.left - tx;
+                const baseTop = rect.top - ty;
+                const minTx = -baseLeft;
+                const maxTx = window.innerWidth - baseLeft - el.offsetWidth;
+                const minTy = -baseTop;
+                const maxTy = window.innerHeight - baseTop - el.offsetHeight;
+
+                tx = Math.max(minTx, Math.min(nextX, maxTx));
+                ty = Math.max(minTy, Math.min(nextY, maxTy));
+                el.dataset.tx = tx;
+                el.dataset.ty = ty;
+
+                if (!rafId) rafId = requestAnimationFrame(applyTransform);
+            };
+
+            const dragEnd = () => {
+                if (!active) return;
+                active = false;
+                el.classList.remove('dragging');
+                document.body.classList.remove('is-dragging-ui');
+                setTimeout(() => { this.isDragging = false; }, 40);
+            };
+
+            el.addEventListener('touchstart', dragStart, { passive: true });
+            document.addEventListener('touchmove', dragMove, { passive: false });
+            document.addEventListener('touchend', dragEnd, { passive: true });
+            el.addEventListener('mousedown', dragStart);
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('mouseup', dragEnd);
+        }
+    };
+
+    window.onload = () => app.init();
+</script>
+</body>
+</html>
